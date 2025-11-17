@@ -12,8 +12,8 @@
 
 use std::mem::transmute;
 use std::ptr::null_mut;
-use windows::Win32::Foundation::{CloseHandle, HINSTANCE};
-use windows::Win32::System::LibraryLoader::FreeLibraryAndExitThread;
+use windows::Win32::Foundation::{CloseHandle, HINSTANCE, HMODULE};
+use windows::Win32::System::LibraryLoader::{DisableThreadLibraryCalls, FreeLibraryAndExitThread};
 use windows::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
 use windows::Win32::System::Threading::{
     CreateThread, LPTHREAD_START_ROUTINE, Sleep, THREAD_CREATION_FLAGS,
@@ -69,8 +69,11 @@ pub unsafe extern "system" fn DllMain(
     fdwReason: u32,
     _lpvReserved: *mut std::ffi::c_void,
 ) -> BOOL {
-    if fdwReason == DLL_PROCESS_ATTACH {
-        unsafe {
+    unsafe {
+        // DisableThreadLibraryCalls and discard return value
+        let _ = DisableThreadLibraryCalls(HMODULE::from(hinstDLL));
+
+        if fdwReason == DLL_PROCESS_ATTACH {
             // Prepare a thread proc pointer. We transmute the Rust function pointer into
             // the LPTHREAD_START_ROUTINE expected by CreateThread.
             let thread_proc: LPTHREAD_START_ROUTINE = Some(transmute(MainThread as usize));
@@ -96,7 +99,6 @@ pub unsafe extern "system" fn DllMain(
             // If CreateThread failed, there's not much we can safely do inside DllMain.
         }
     }
-
     // Return TRUE to indicate successful initialization.
     BOOL(1)
 }
